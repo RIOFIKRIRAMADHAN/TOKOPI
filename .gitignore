@@ -3,7 +3,7 @@
 .DS_Store
 *.log
 /storage/*.log
-test*.php
+/test*.php
 /dev/
 /node_modules/
 
