@@ -83,7 +83,7 @@ $base_url = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' : 
 <div class="qr-grid">
     <?php foreach ($tables as $t): ?>
         <?php
-        $qr_url = $base_url . '/tokopi/customer/t.php?token=' . urlencode($t['qr_token']);
+        $qr_url = app_public_url('customer/t.php?token=' . urlencode($t['qr_token']));
         $qr_image = 'https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=' . urlencode($qr_url);
         ?>
         <div class="qr-card">

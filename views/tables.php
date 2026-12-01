@@ -117,7 +117,7 @@ require_once __DIR__ . '/../includes/header.php';
                             <?php
                             $base_url = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' : 'http')
                                       . '://' . $_SERVER['HTTP_HOST'];
-                            $qr_url = $base_url . '/tokopi/customer/t.php?token=' . urlencode($t['qr_token']);
+                            $qr_url = app_public_url('customer/t.php?token=' . urlencode($t['qr_token']));
                             ?>
                             <img src="https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=<?= urlencode($qr_url) ?>"
                                  alt="QR <?= e($t['code']) ?>"
@@ -137,6 +137,11 @@ require_once __DIR__ . '/../includes/header.php';
                                 onclick='openEdit(<?= json_encode($t, JSON_HEX_APOS | JSON_HEX_QUOT) ?>)'>
                             <i class="bi bi-pencil"></i>
                         </button>
+                        <?php if (table_token_locked($t['qr_token'])): ?>
+                        <span class="btn btn-sm btn-outline-secondary disabled" title="QR dikunci untuk demo: tidak bisa di-renew atau dihapus">
+                            <i class="bi bi-lock"></i> Dikunci
+                        </span>
+                        <?php else: ?>
                         <button class="btn btn-sm btn-outline-warning"
                                 onclick="confirmRotate(<?= (int)$t['id'] ?>, '<?= e($t['nama']) ?>')">
                             <i class="bi bi-arrow-repeat"></i>
@@ -145,6 +150,7 @@ require_once __DIR__ . '/../includes/header.php';
                                 onclick="confirmDelete(<?= (int)$t['id'] ?>, '<?= e($t['nama']) ?>')">
                             <i class="bi bi-trash"></i>
                         </button>
+                        <?php endif; ?>
                     </div>
                 </div>
             </div>

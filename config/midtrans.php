@@ -15,6 +15,13 @@ function midtrans_init(): void
     \Midtrans\Config::$isSanitized  = true;
     \Midtrans\Config::$is3ds        = true;
 
+    // Kirim URL webhook bersama setiap transaksi bila APP_URL publik (https),
+    // mis. domain ngrok. Tidak perlu mengisi Notification URL di dashboard.
+    $app_url = rtrim((string) env('APP_URL', ''), '/');
+    if (strpos($app_url, 'https://') === 0) {
+        \Midtrans\Config::$overrideNotifUrl = $app_url . '/api/midtrans_webhook.php';
+    }
+
     $done = true;
 }
 

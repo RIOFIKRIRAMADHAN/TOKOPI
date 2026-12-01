@@ -108,7 +108,7 @@ elseif ($action === 'rotate') {
     $id = (int)($_POST['id'] ?? 0);
 
     $stmt = $pdo->prepare("
-        SELECT t.id, t.outlet_id
+        SELECT t.id, t.outlet_id, t.qr_token
         FROM `tables` t
         JOIN outlets o ON o.id = t.outlet_id
         WHERE t.id = ? AND o.tenant_id = ?
@@ -119,6 +119,10 @@ elseif ($action === 'rotate') {
     if (!$table) {
         flash_set('error', 'Meja tidak ditemukan.');
         redirect('/tokopi/views/tables.php');
+    }
+    if (table_token_locked($table['qr_token'])) {
+        flash_set('error', 'QR meja ini dikunci untuk demo, token tidak bisa diganti.');
+        redirect('/tokopi/views/tables.php?outlet=' . $table['outlet_id']);
     }
 
     try {
@@ -140,7 +144,7 @@ elseif ($action === 'delete') {
     $id = (int)($_POST['id'] ?? 0);
 
     $stmt = $pdo->prepare("
-        SELECT t.id, t.outlet_id, t.nama
+        SELECT t.id, t.outlet_id, t.nama, t.qr_token
         FROM `tables` t
         JOIN outlets o ON o.id = t.outlet_id
         WHERE t.id = ? AND o.tenant_id = ?
@@ -151,6 +155,10 @@ elseif ($action === 'delete') {
     if (!$table) {
         flash_set('error', 'Meja tidak ditemukan.');
         redirect('/tokopi/views/tables.php');
+    }
+    if (table_token_locked($table['qr_token'])) {
+        flash_set('error', 'Meja "' . $table['nama'] . '" dikunci untuk demo, tidak bisa dihapus.');
+        redirect('/tokopi/views/tables.php?outlet=' . $table['outlet_id']);
     }
 
     try {

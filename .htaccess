@@ -1,0 +1,15 @@
+# Tokopi: blokir akses publik ke file & folder yang tidak boleh dibuka dari internet.
+Options -Indexes
+
+# Folder internal (hanya dipakai server lewat include/require)
+RedirectMatch 404 ^/tokopi/(\.git|config|database|dev|includes|storage|vendor)(/.*)?$
+
+# File konfigurasi, dokumen, dan data mentah
+<FilesMatch "^\.(env|git|htaccess|DS_Store)|\.(env|sql|md|log|lock|ya?ml|sh|bak)$|^composer\.json$">
+    Require all denied
+</FilesMatch>
+
+# Skrip lokal: seeding, debug, dan tes
+<FilesMatch "^(_backfill.*|_debug_.*|_test_.*|seed_.*|test_env|test_midtrans_status)\.php$">
+    Require all denied
+</FilesMatch>

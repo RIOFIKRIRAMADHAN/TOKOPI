@@ -21,7 +21,7 @@ if (!$table) die('Meja tidak ditemukan.');
 
 $base_url = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' : 'http')
           . '://' . $_SERVER['HTTP_HOST'];
-$qr_url = $base_url . '/tokopi/customer/t.php?token=' . urlencode($table['qr_token']);
+$qr_url = app_public_url('customer/t.php?token=' . urlencode($table['qr_token']));
 $qr_image = 'https://api.qrserver.com/v1/create-qr-code/?size=400x400&data=' . urlencode($qr_url);
 ?>
 <!DOCTYPE html>

@@ -67,8 +67,72 @@ if (empty($popular_products)) {
     $popular_products = $stmt->fetchAll();
 }
 
+// ============================================
+// PESANAN AKTIF (sesi meja ini / akun member)
+// ============================================
+$active_order = null;
+if ($has_table) {
+    $acc_id  = $_SESSION['customer_account_id'] ?? null;
+    $sess_id = $_SESSION['customer_session_id'] ?? null;
+    $active_sql = "SELECT o.id, o.order_no, o.status, o.grand_total
+                   FROM orders o
+                   WHERE o.source = 'QR' AND o.status IN ('PENDING_PAYMENT','PAID','PREPARING','READY')
+                     AND o.created_at >= DATE_SUB(NOW(), INTERVAL 12 HOUR) AND %s
+                   ORDER BY o.created_at DESC LIMIT 1";
+    if ($acc_id) {
+        $stmt = $pdo->prepare(sprintf($active_sql, 'o.customer_account_id = ?'));
+        $stmt->execute([$acc_id]);
+        $active_order = $stmt->fetch() ?: null;
+    } elseif ($sess_id) {
+        $stmt = $pdo->prepare(sprintf($active_sql, 'o.customer_session_id = ? AND o.outlet_id = ?'));
+        $stmt->execute([$sess_id, $outlet_id]);
+        $active_order = $stmt->fetch() ?: null;
+    }
+}
+$status_info = [
+    'PENDING_PAYMENT' => ['Menunggu pembayaran', 'bi-hourglass-split', 1],
+    'PAID'            => ['Pesanan diterima', 'bi-check2-circle', 2],
+    'PREPARING'       => ['Sedang dibuat barista', 'bi-cup-hot', 3],
+    'READY'           => ['Siap diantar ke meja', 'bi-bell', 4],
+];
+
+// ============================================
+// KATEGORI CEPAT
+// ============================================
+$stmt = $pdo->prepare("SELECT id, nama, slug FROM categories WHERE tenant_id = ? AND is_active = 1 ORDER BY sort_order, nama");
+$stmt->execute([$tenant_id]);
+$quick_cats = $stmt->fetchAll();
+$cat_icon = ['coffee' => 'bi-cup-hot', 'non-coffee' => 'bi-cup-straw', 'makanan' => 'bi-cookie', 'promo-combo' => 'bi-tag', 'baru' => 'bi-stars'];
+
+// ============================================
+// REKOMENDASI SESUAI JAM
+// ============================================
+$jam = (int)date('G');
+if ($jam < 11) {
+    $rec_title = 'Teman pagi'; $rec_sub = 'Kopi hangat untuk mulai hari';
+    $rec_where = "c.slug = 'coffee' AND v.temperature = 'HOT'";
+} elseif ($jam < 18) {
+    $rec_title = 'Segarkan siangmu'; $rec_sub = 'Pilihan dingin yang lagi pas';
+    $rec_where = "v.temperature = 'ICED'";
+} else {
+    $rec_title = 'Santai malam'; $rec_sub = 'Tanpa kafein, tetap nikmat';
+    $rec_where = "c.slug IN ('non-coffee','makanan')";
+}
+$stmt = $pdo->prepare("
+    SELECT p.id AS product_id, p.nama, p.image_path, MIN(v.harga_jual) AS harga_min
+    FROM products p
+    JOIN product_variants v ON v.product_id = p.id
+    JOIN categories c ON c.id = p.category_id
+    WHERE p.tenant_id = ? AND p.is_active = 1 AND v.is_active = 1 AND $rec_where
+    GROUP BY p.id ORDER BY p.id LIMIT 10
+");
+$stmt->execute([$tenant_id]);
+$rec_products = $stmt->fetchAll();
+
 // Menu habis di outlet meja ini
-$soldout_p = $has_table ? menu_soldout_products($pdo, $outlet_id, array_merge(array_column($popular_products, 'product_id'), array_column($promo_products, 'product_id'))) : [];
+$soldout_p = $has_table ? menu_soldout_products($pdo, $outlet_id, array_merge(array_column($popular_products, 'product_id'), array_column($promo_products, 'product_id'), array_column($rec_products, 'product_id'))) : [];
+// Rekomendasi hanya menampilkan menu yang tersedia, maksimal 6
+$rec_products = array_slice(array_values(array_filter($rec_products, fn($p) => empty($soldout_p[(int)$p['product_id']]))), 0, 6);
 
 // Member info (poin & tier)
 $member = null;
@@ -77,7 +141,6 @@ if ($has_account) {
     $stmt->execute([$_SESSION['customer_account_id']]);
     $member = $stmt->fetch();
 }
-$jam = (int)date('G');
 $sapaan = $jam < 11 ? 'Selamat pagi' : ($jam < 15 ? 'Selamat siang' : ($jam < 18 ? 'Selamat sore' : 'Selamat malam'));
 
 function harga_fmt($n) {
@@ -96,7 +159,7 @@ function harga_fmt($n) {
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
     <link href="/tokopi/assets/css/app.css?v=20261121f" rel="stylesheet">
-    <link href="/tokopi/assets/css/customer.css?v=20261121d" rel="stylesheet">
+    <link href="/tokopi/assets/css/customer.css?v=20261122a" rel="stylesheet">
 </head>
 
 <body>
@@ -120,6 +183,23 @@ function harga_fmt($n) {
             <span>Kamu bisa lihat-lihat menu dulu. Untuk memesan, scan QR di meja.</span>
             <a href="/tokopi/customer/t.php">Cara scan</a>
         </div>
+    <?php endif; ?>
+
+    <!-- PESANAN AKTIF -->
+    <?php if ($active_order):
+        [$st_label, $st_icon, $st_step] = $status_info[$active_order['status']];
+    ?>
+        <a href="/tokopi/customer/track.php?order_id=<?= (int)$active_order['id'] ?>" class="cx-active" aria-label="Lacak pesanan <?= htmlspecialchars($active_order['order_no']) ?>">
+            <span class="cx-active-ico"><i class="bi <?= $st_icon ?>" aria-hidden="true"></i></span>
+            <span class="cx-active-body">
+                <small>Pesanan aktif · <?= htmlspecialchars($active_order['order_no']) ?></small>
+                <b><?= $st_label ?></b>
+                <span class="cx-active-bar" aria-hidden="true">
+                    <?php for ($i = 1; $i <= 4; $i++): ?><i class="<?= $i <= $st_step ? 'on' : '' ?>"></i><?php endfor; ?>
+                </span>
+            </span>
+            <span class="cx-active-cta">Lacak <i class="bi bi-arrow-right" aria-hidden="true"></i></span>
+        </a>
     <?php endif; ?>
 
     <!-- MEMBER -->
@@ -153,6 +233,33 @@ function harga_fmt($n) {
         </a>
     <?php endif; ?>
 
+    <!-- CARA PESAN (bisa ditutup) -->
+    <?php if ($has_table && !$active_order): ?>
+        <section class="cx-howto" id="cx-howto" aria-label="Cara pesan" hidden>
+            <div class="cx-howto-head">
+                <b>Cara pesan dari meja</b>
+                <button type="button" class="cx-howto-close" aria-label="Tutup panduan" onclick="tkHideHowto()"><i class="bi bi-x-lg"></i></button>
+            </div>
+            <ol>
+                <li><span>1</span>Pilih menu &amp; opsi</li>
+                <li><span>2</span>Bayar QRIS atau di kasir</li>
+                <li><span>3</span>Diantar ke <?= htmlspecialchars($table_nama) ?></li>
+            </ol>
+        </section>
+    <?php endif; ?>
+
+    <!-- KATEGORI CEPAT -->
+    <?php if (!empty($quick_cats)): ?>
+        <nav class="cx-cats" aria-label="Kategori menu">
+            <?php foreach ($quick_cats as $c): ?>
+                <a href="/tokopi/customer/menu.php?cat=<?= urlencode($c['slug']) ?>" class="cx-cat">
+                    <span class="cx-cat-ico"><i class="bi <?= $cat_icon[$c['slug']] ?? 'bi-grid' ?>" aria-hidden="true"></i></span>
+                    <span class="cx-cat-name"><?= htmlspecialchars($c['nama']) ?></span>
+                </a>
+            <?php endforeach; ?>
+        </nav>
+    <?php endif; ?>
+
     <!-- MENU POPULER -->
     <?php if (!empty($popular_products)): ?>
         <div class="section-head">
@@ -171,6 +278,27 @@ function harga_fmt($n) {
                         <?php endif; ?>
                         <?= product_img($p['image_path'], $p['nama']) ?>
                     </div>
+                    <div class="product-h-body">
+                        <div class="product-h-name"><?= htmlspecialchars($p['nama']) ?></div>
+                        <div class="product-h-price"><?= $p['harga_min'] ? harga_fmt($p['harga_min']) : '—' ?></div>
+                    </div>
+                </a>
+            <?php endforeach; ?>
+        </div>
+    <?php endif; ?>
+
+    <!-- REKOMENDASI SESUAI JAM -->
+    <?php if (!empty($rec_products)): ?>
+        <div class="section-head">
+            <div>
+                <h2 style="font-family:var(--font-serif);font-size:1.1rem;font-weight:700;color:var(--color-espresso);margin:0;"><?= $rec_title ?></h2>
+                <div class="cx-sub"><?= $rec_sub ?></div>
+            </div>
+        </div>
+        <div class="h-scroll">
+            <?php foreach ($rec_products as $p): ?>
+                <a href="/tokopi/customer/product.php?id=<?= (int)$p['product_id'] ?>" class="product-h">
+                    <div class="product-h-img"><?= product_img($p['image_path'], $p['nama']) ?></div>
                     <div class="product-h-body">
                         <div class="product-h-name"><?= htmlspecialchars($p['nama']) ?></div>
                         <div class="product-h-price"><?= $p['harga_min'] ? harga_fmt($p['harga_min']) : '—' ?></div>
@@ -218,5 +346,20 @@ function harga_fmt($n) {
 
     <script src="/tokopi/assets/js/cart.js?v=20261121d"></script>
     <script src="/tokopi/assets/js/ui.js?v=20261121b"></script>
+    <script>
+        // Panduan "Cara pesan" tampil sampai pelanggan menutupnya
+        (function () {
+            var box = document.getElementById('cx-howto');
+            if (!box) return;
+            var hidden = false;
+            try { hidden = localStorage.getItem('tk_howto_hidden') === '1'; } catch (e) {}
+            if (!hidden) box.hidden = false;
+        })();
+        function tkHideHowto() {
+            var box = document.getElementById('cx-howto');
+            if (box) box.hidden = true;
+            try { localStorage.setItem('tk_howto_hidden', '1'); } catch (e) {}
+        }
+    </script>
 </body>
 </html>

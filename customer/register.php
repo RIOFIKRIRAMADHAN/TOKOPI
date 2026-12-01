@@ -264,7 +264,7 @@ $success = flash_get('success');
         .form-control {
             width: 100%;
             padding: 15px 18px 15px 48px;
-            font-size: 0.95rem;
+            font-size: 16px; /* >=16px: iOS tidak auto-zoom saat isian diketuk */
             font-family: inherit;
             color: #2B1F12;
             background: #FAF9F5;
@@ -424,6 +424,12 @@ $success = flash_get('success');
 
         /* ===== DESKTOP: split layout ===== */
         @media (min-width: 900px) {
+
+            /* Lepas "app shell" 480px dari customer.css: layout ini butuh lebar penuh */
+            html body {
+                max-width: none;
+                box-shadow: none;
+            }
 
             /* Kunci tinggi body biar gak bisa di-scroll */
             body {

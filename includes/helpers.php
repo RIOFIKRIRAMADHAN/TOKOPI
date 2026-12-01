@@ -161,3 +161,27 @@ function read_minutes($html) {
     $words = str_word_count(strip_tags((string)$html));
     return max(1, (int)round($words / 200));
 }
+
+/**
+ * URL publik aplikasi (untuk QR meja, webhook, dsb.).
+ * Pakai APP_URL dari .env (mis. https://nama.ngrok-free.app/tokopi),
+ * fallback ke host yang sedang diakses.
+ */
+/**
+ * Token QR meja yang dikunci (tidak bisa di-rotate/dihapus), mis. meja demo.
+ * Atur lewat .env: LOCKED_TABLE_TOKENS=token1,token2 (default: meja A01 Kemang).
+ */
+function table_token_locked($token) {
+    $raw = function_exists('env') ? env('LOCKED_TABLE_TOKENS', '4fc72fb30a6193b7b7fa69cf') : '4fc72fb30a6193b7b7fa69cf';
+    $list = array_filter(array_map('trim', explode(',', (string)$raw)));
+    return in_array((string)$token, $list, true);
+}
+
+function app_public_url($path = '') {
+    $base = rtrim((string)(function_exists('env') ? env('APP_URL', '') : ''), '/');
+    if ($base === '') {
+        $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+        $base = ($https ? 'https' : 'http') . '://' . ($_SERVER['HTTP_HOST'] ?? 'localhost') . '/tokopi';
+    }
+    return $base . ($path !== '' ? '/' . ltrim($path, '/') : '');
+}

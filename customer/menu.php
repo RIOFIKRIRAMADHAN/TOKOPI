@@ -21,7 +21,7 @@ if ($outlet_id > 0) {
 }
 
 // Kategori
-$stmt = $pdo->prepare("SELECT id, nama FROM categories WHERE tenant_id = ? AND is_active = 1 ORDER BY sort_order, nama");
+$stmt = $pdo->prepare("SELECT id, nama, slug FROM categories WHERE tenant_id = ? AND is_active = 1 ORDER BY sort_order, nama");
 $stmt->execute([$tenant_id]);
 $categories = $stmt->fetchAll();
 
@@ -143,7 +143,7 @@ function harga_fmt($n)
     <div class="cat-scroll" id="category-scroll" role="toolbar" aria-label="Kategori">
         <button class="cat-pill active" data-cat="all">Semua</button>
         <?php foreach ($categories as $c): ?>
-            <button class="cat-pill" data-cat="<?= (int)$c['id'] ?>">
+            <button class="cat-pill" data-cat="<?= (int)$c['id'] ?>" data-slug="<?= htmlspecialchars($c['slug']) ?>">
                 <?= htmlspecialchars($c['nama']) ?>
             </button>
         <?php endforeach; ?>
@@ -267,6 +267,15 @@ function harga_fmt($n)
             t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(function () { t.classList.remove('show'); }, 1600);
         });
     });
+    </script>
+    <script>
+        // Buka langsung kategori dari tautan ?cat=slug (mis. dari kategori cepat di Home)
+        document.addEventListener('DOMContentLoaded', function () {
+            var want = new URLSearchParams(location.search).get('cat');
+            if (!want) return;
+            var pill = document.querySelector('.cat-pill[data-slug="' + CSS.escape(want) + '"]') || document.querySelector('.cat-pill[data-cat="' + CSS.escape(want) + '"]');
+            if (pill) { setTimeout(function () { pill.click(); pill.scrollIntoView({ inline: 'center', block: 'nearest' }); }, 0); }
+        });
     </script>
 </body>
 
